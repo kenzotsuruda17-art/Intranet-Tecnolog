@@ -1,0 +1,76 @@
+/* Estilos personalizados para o CalendarWidget */
+
+/* Eventos regulares - Vermelho */
+.calendar-event-day {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+  border-radius: 0.375rem !important;
+  font-weight: bold !important;
+}
+
+.calendar-event-day:hover {
+  background-color: #dc2626 !important;
+}
+
+/* Feriados - Azul */
+.calendar-holiday-day {
+  background-color: #3b82f6 !important;
+  color: #ffffff !important;
+  border-radius: 0.375rem !important;
+  font-weight: bold !important;
+}
+
+.calendar-holiday-day:hover {
+  background-color: #2563eb !important;
+}
+
+/* Dia atual - Cinza escuro com borda azul */
+.calendar-today-day {
+  background-color: #1f2937 !important;
+  color: #ffffff !important;
+  border-radius: 0.375rem !important;
+  font-weight: bold !important;
+  border: 2px solid #3b82f6 !important;
+  box-shadow: 0 0 0 1px #3b82f6 !important;
+}
+
+.calendar-today-day:hover {
+  background-color: #111827 !important;
+}
+
+/* Prioridade para dias que têm múltiplos modificadores */
+.calendar-today-day.calendar-event-day {
+  background-color: #ef4444 !important;
+  border: 2px solid #3b82f6 !important;
+}
+
+.calendar-today-day.calendar-holiday-day {
+  background-color: #3b82f6 !important;
+  border: 2px solid #3b82f6 !important;
+}
+
+/* Melhorar a aparência geral do calendário */
+.rdp-day_selected {
+  background-color: transparent !important;
+  color: inherit !important;
+}
+
+.rdp-day_selected:hover {
+  background-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Garantir que os estilos customizados tenham prioridade */
+.rdp-day_button {
+  position: relative;
+}
+
+.rdp-day_button.calendar-event-day,
+.rdp-day_button.calendar-holiday-day,
+.rdp-day_button.calendar-today-day {
+  z-index: 1;
+}
+
+/* Esconder o título duplicado do calendário (mês e ano) */
+.rdp-caption_label {
+  display: none !important;
+}

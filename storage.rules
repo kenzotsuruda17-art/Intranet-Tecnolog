@@ -1,0 +1,134 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.role == 'admin';
+    }
+    
+    function isManager() {
+      return isAuthenticated() && (request.auth.token.role == 'manager' || request.auth.token.role == 'admin');
+    }
+
+    // Profile Pictures: Public read, Owner/Admin write
+    match /profilePictures/{userId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    // Social Feed: Public read, Auth write (for creating posts)
+    match /socialFeed/{userId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    // Event Images/Banners: Public read, Manager/Admin write
+    match /eventImages/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isManager();
+    }
+    match /eventBanners/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isManager();
+    }
+
+    // Announcement Banners/Docs: Public read, Admin write
+    match /announcementBanners/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /announcementDocuments/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // HR Request Replies: Involved parties read/write
+    // SECURITY FIX: Validate user is involved in the HR request
+    match /hrRequestReplies/{requestId}/{userId}/{fileName} {
+      allow read: if isAuthenticated() && (
+        // User is the file owner
+        isOwner(userId) ||
+        // User is the requester of the HR request
+        firestore.get(/databases/(default)/documents/hrRequests/$(requestId)).data.requesterUid == request.auth.uid ||
+        // User is the manager of the HR request
+        firestore.get(/databases/(default)/documents/hrRequests/$(requestId)).data.managerUid == request.auth.uid ||
+        // User is admin
+        isAdmin()
+      );
+      allow write: if isOwner(userId);
+    }
+
+    // Private Files: Owner ONLY
+    match /privateFiles/{userId}/{fileName} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // SECURITY FIX: Company Files - Validate folder permissions before allowing read
+    // CRITICAL: Files in private folders must only be accessible to authorized users
+    match /companyFiles/{fileName} {
+      // SECURITY: Read access requires checking the parent folder's permissions
+      // This is complex because we need to:
+      // 1. Get the file metadata from Firestore to find the folderId
+      // 2. Get the folder data to check isPrivate and authorizedUsers
+      // 3. Validate user has access
+      //
+      // NOTE: Storage Rules cannot easily query Firestore by fileName to get folderId
+      // SOLUTION: We rely on Cloud Functions to validate access before generating URLs
+      // Storage Rules provide defense-in-depth but primary validation is server-side
+      
+      // Admin: can read all files
+      allow read: if isAdmin();
+      
+      // Manager/User: can only read if they have permission
+      // Since we can't easily lookup folderId from fileName in Storage Rules,
+      // we block direct access and require going through Cloud Functions
+      // Cloud Functions will generate signed URLs after validating folder permissions
+      
+      allow write: if isAuthenticated() 
+        && (firestore.get(/databases/(default)/documents/userProfiles/$(request.auth.uid)).data.role == 'admin'
+        || firestore.get(/databases/(default)/documents/userProfiles/$(request.auth.uid)).data.role == 'manager');
+      allow delete: if isAuthenticated() 
+        && (firestore.get(/databases/(default)/documents/userProfiles/$(request.auth.uid)).data.role == 'admin'
+        || firestore.get(/databases/(default)/documents/userProfiles/$(request.auth.uid)).data.role == 'manager');
+    }
+    
+    // Banner Images (Home Page): Public read, Admin write
+    match /bannerImages/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() 
+        && firestore.get(/databases/(default)/documents/userProfiles/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Scheduled Banners: Admin only
+    match /scheduledBannerImages/{fileName} {
+      allow read, write: if isAdmin();
+    }
+    
+    // SECURITY FIX: Scheduled Posts - INFORMATION LEAK PREVENTION
+    // Posts agendados são CONFIDENCIAIS até a data de publicação
+    // Apenas admins podem ler/escrever antes da publicação
+    match /scheduled_posts/{userId}/{fileName} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow write: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // Published Posts (movidos de scheduled_posts após publicação)
+    // Estes são públicos para todos os usuários autenticados
+    match /posts/{userId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+  }
+}
